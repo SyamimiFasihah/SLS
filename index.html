@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Smart Library Entry System</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+/* (YOUR CSS — unchanged, shortened here for clarity) */
+body{
+  margin:0;height:100vh;
+  background:
+    linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),
+    url("https://images.unsplash.com/photo-1524995997946-a1c2e315a42f");
+  background-size:cover;
+  font-family:"Segoe UI",Arial;
+  display:flex;justify-content:center;align-items:center;
+}
+.kiosk{width:960px;height:600px;background:#fff;border-radius:20px;
+box-shadow:0 20px 50px rgba(0,0,0,.35);display:grid;
+grid-template-rows:45px 140px auto;}
+.marquee{background:#311b92;color:#fff;overflow:hidden;position:relative}
+.marquee span{position:absolute;white-space:nowrap;font-size:16px;
+line-height:45px;animation:scroll-left 14s linear infinite}
+@keyframes scroll-left{from{left:100%}to{left:-120%}}
+.header{background:linear-gradient(90deg,#311b92,#512da8);color:#fff;text-align:center;padding:16px}
+.content{display:grid;grid-template-columns:1.5fr 1fr 1fr;padding:20px;gap:20px}
+#preview{width:320px;height:240px;border:2px dashed #bbb;border-radius:16px}
+.profile-box,.stats{background:#f3e5f5;border-radius:18px;padding:20px;text-align:center}
+.profile-box img{width:140px;height:180px;border-radius:12px;display:none}
+.name{font-size:20px;font-weight:700;color:#512da8}
+.clock{background:#311b92;color:#fff;font-size:24px;padding:10px;border-radius:10px}
+.stat{font-size:17px;margin:10px 0}
+.stat span{float:right;font-weight:700;color:#512da8}
+</style>
+</head>
+
+<body>
+<div class="kiosk">
+
+  <!-- RUNNING TEXT -->
+  <div class="marquee">
+    <span>
+      WELCOME TO PERPUSTAKAAN SULTAN BADLISHAH |
+      <em> “A room without books is like a body without a soul.” </em>
+    </span>
+  </div>
+
+  <!-- HEADER -->
+  <div class="header">
+    <h1>Universiti Teknologi MARA</h1>
+    <p>Perpustakaan Sultan Badlishah</p>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- CAMERA -->
+    <div>
+      <div id="preview"></div>
+      <p>📷 PLEASE SHOW YOUR QR CODE HERE</p>
+    </div>
+
+    <!-- PROFILE -->
+    <div class="profile-box">
+      <img id="photo">
+      <div class="name" id="displayName">Ready to Scan</div>
+      <p><b>Name:</b> <span id="name">-</span></p>
+      <p><b>ID:</b> <span id="sid">-</span></p>
+      <p><b>Course:</b> <span id="course">-</span></p>
+      <div id="status"></div>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats">
+      <div class="clock" id="clock">00:00:00</div>
+      <div class="stat">CHECK-IN <span id="inside">0</span></div>
+      <div class="stat">CHECK-OUT <span id="out">0</span></div>
+      <div class="stat">TOTAL USERS <span id="total">0</span></div>
+      <p style="font-size:13px;color:#666">Live Library Occupancy</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const URL="https://script.google.com/macros/s/AKfycbzdDGuu6btDYvKASWU85pOGsPypfJVg35gfbvjlCexJwj2yUSqYCQBZ_H1QV8__ahGlrA/exec";
+const beep=new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+
+let lastAction={},scanNumber=0;
+
+// CLOCK
+setInterval(()=>clock.textContent=new Date().toLocaleTimeString("en-MY",{hour12:false}),1000);
+
+// LIVE STATS
+function syncStats(){
+  fetch(URL).then(r=>r.json()).then(d=>{
+    inside.textContent=d.inside;
+    out.textContent=d.out;
+    total.textContent=d.total;
+  });
+}
+setInterval(syncStats,3000);
+syncStats();
+
+// SCANNER
+const scanner=new Html5Qrcode("preview");
+scanner.start({facingMode:"environment"},{fps:10,qrbox:250},msg=>{
+  try{handleScan(JSON.parse(msg));}catch{}
+});
+
+function handleScan(d){
+  beep.play(); scanNumber++;
+
+  displayName.textContent="User "+scanNumber;
+  name.textContent=d.name;
+  sid.textContent=d.id;
+  course.textContent=d.course;
+
+  if(d.photo){photo.src=d.photo;photo.style.display="block"}
+
+  let action=lastAction[d.id]==="ENTER"?"EXIT":"ENTER";
+  lastAction[d.id]=action;
+
+  fetch(URL,{
+    method:"POST",mode:"no-cors",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name:d.name,id:d.id,course:d.course,action})
+  });
+
+  status.textContent="✔ "+action;
+  status.style.color=action==="ENTER"?"green":"red";
+
+  scanner.pause();
+  setTimeout(()=>{
+    displayName.textContent="Ready to Scan";
+    status.textContent="";
+    photo.style.display="none";
+    scanner.resume();
+  },5000);
+}
+</script>
+</body>
+</html>
